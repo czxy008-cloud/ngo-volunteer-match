@@ -36,14 +36,13 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
         full_name=user_data.full_name,
         gender=user_data.gender,
         birth_date=user_data.birth_date,
-        role=user_data.role,
+        role="volunteer",
     )
     db.add(new_user)
     await db.flush()
 
-    if user_data.role == "volunteer":
-        profile = VolunteerProfile(user_id=new_user.id)
-        db.add(profile)
+    profile = VolunteerProfile(user_id=new_user.id)
+    db.add(profile)
 
     await db.commit()
     await db.refresh(new_user)

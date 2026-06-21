@@ -24,8 +24,9 @@ def generate_verify_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def generate_qr_code(verify_token: str, certificate_no: str) -> str:
-    verify_url = f"/api/certificates/verify?token={verify_token}"
+def generate_qr_code(verify_token: str, certificate_no: str, base_url: str = "") -> str:
+    verify_path = f"/api/certificates/verify/public?token={verify_token}"
+    verify_url = base_url.rstrip("/") + verify_path if base_url else verify_path
     qr = qrcode.QRCode(
         version=1,
         error_correction=qrcode.constants.ERROR_CORRECT_H,

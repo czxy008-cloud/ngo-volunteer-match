@@ -149,6 +149,42 @@ async def list_pending_work_hours(
     return result.scalars().all()
 
 
+@router.get("/summary/my")
+async def get_my_work_hours_summary(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    total_result = await db.execute(
+        select(func.coalesce(func.sum(WorkHour.actual_hours), 0)).where(
+            WorkHour.volunteer_id == current_user.id,
+            WorkHour.verify_status.in_(["approved", "adjusted"]),
+        )
+    )
+    total_hours = float(total_result.scalar() or 0)
+
+    pending_result = await db.execute(
+        select(func.count()).where(
+            WorkHour.volunteer_id == current_user.id,
+            WorkHour.verify_status == "pending",
+        )
+    )
+    pending_count = pending_result.scalar() or 0
+
+    project_count_result = await db.execute(
+        select(func.count(func.distinct(WorkHour.project_id))).where(
+            WorkHour.volunteer_id == current_user.id,
+            WorkHour.verify_status.in_(["approved", "adjusted"]),
+        )
+    )
+    project_count = project_count_result.scalar() or 0
+
+    return {
+        "total_approved_hours": total_hours,
+        "pending_count": pending_count,
+        "participated_projects": project_count,
+    }
+
+
 @router.get("/{wh_id}", response_model=WorkHourResponse)
 async def get_work_hour_detail(
     wh_id: UUID,
@@ -221,39 +257,3 @@ async def review_work_hour(
     await db.commit()
     await db.refresh(wh)
     return wh
-
-
-@router.get("/summary/my")
-async def get_my_work_hours_summary(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    total_result = await db.execute(
-        select(func.coalesce(func.sum(WorkHour.actual_hours), 0)).where(
-            WorkHour.volunteer_id == current_user.id,
-            WorkHour.verify_status.in_(["approved", "adjusted"]),
-        )
-    )
-    total_hours = float(total_result.scalar() or 0)
-
-    pending_result = await db.execute(
-        select(func.count()).where(
-            WorkHour.volunteer_id == current_user.id,
-            WorkHour.verify_status == "pending",
-        )
-    )
-    pending_count = pending_result.scalar() or 0
-
-    project_count_result = await db.execute(
-        select(func.count(func.distinct(WorkHour.project_id))).where(
-            WorkHour.volunteer_id == current_user.id,
-            WorkHour.verify_status.in_(["approved", "adjusted"]),
-        )
-    )
-    project_count = project_count_result.scalar() or 0
-
-    return {
-        "total_approved_hours": total_hours,
-        "pending_count": pending_count,
-        "participated_projects": project_count,
-    }

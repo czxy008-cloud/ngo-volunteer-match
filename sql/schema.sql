@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS skills (
     description     TEXT,                                         -- 技能描述
     icon            VARCHAR(255),                                 -- 技能图标
     is_active       BOOLEAN NOT NULL DEFAULT TRUE,                -- 是否启用
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 创建时间
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 创建时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 更新时间
 );
 
 -- 技能表索引
@@ -93,6 +94,7 @@ CREATE TABLE IF NOT EXISTS volunteer_skills (
     cert_number     VARCHAR(100),                                 -- 相关证书编号
     years_of_exp    INTEGER DEFAULT 0,                            -- 相关经验年限
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 创建时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 更新时间
     UNIQUE (volunteer_id, skill_id)
 );
 
@@ -116,7 +118,8 @@ CREATE TABLE IF NOT EXISTS user_certificates (
     verify_remark   VARCHAR(500),                                 -- 审核备注
     verified_by     UUID REFERENCES users(id) ON DELETE SET NULL, -- 审核人ID
     verified_at     TIMESTAMPTZ,                                  -- 审核时间
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 上传时间
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 上传时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 更新时间
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_certificates_user ON user_certificates(user_id);
@@ -162,6 +165,7 @@ CREATE TABLE IF NOT EXISTS project_skill_requirements (
     min_level       VARCHAR(20) NOT NULL DEFAULT 'beginner',      -- 最低技能要求
     required_count  INTEGER NOT NULL DEFAULT 1,                   -- 该技能需要的人数
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 创建时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 更新时间
     UNIQUE (project_id, skill_id)
 );
 
@@ -181,6 +185,7 @@ CREATE TABLE IF NOT EXISTS registrations (
     reviewed_by     UUID REFERENCES users(id) ON DELETE SET NULL, -- 审核人ID
     reviewed_at     TIMESTAMPTZ,                                  -- 审核时间
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 申请时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 更新时间
     UNIQUE (project_id, volunteer_id)
 );
 
@@ -241,7 +246,8 @@ CREATE TABLE IF NOT EXISTS service_certificates (
     certificate_url VARCHAR(500) NOT NULL,                        -- 证书PDF/图片URL
     verify_token    VARCHAR(100) UNIQUE NOT NULL,                 -- 防伪校验Token(二维码内含)
     is_issued       BOOLEAN NOT NULL DEFAULT TRUE,                -- 是否已颁发
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 创建时间
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 创建时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 更新时间
 );
 
 CREATE INDEX IF NOT EXISTS idx_service_certs_volunteer ON service_certificates(volunteer_id);
@@ -259,7 +265,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     content         TEXT,                                         -- 通知内容
     related_id      UUID,                                         -- 关联业务ID(项目ID/报名ID/工时ID/证书ID)
     is_read         BOOLEAN NOT NULL DEFAULT FALSE,               -- 是否已读
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 创建时间
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),           -- 创建时间
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()            -- 更新时间
 );
 
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id);
@@ -292,4 +299,32 @@ CREATE TRIGGER update_projects_updated_at BEFORE UPDATE ON projects
 
 DROP TRIGGER IF EXISTS update_work_hours_updated_at ON work_hours;
 CREATE TRIGGER update_work_hours_updated_at BEFORE UPDATE ON work_hours
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_skills_updated_at ON skills;
+CREATE TRIGGER update_skills_updated_at BEFORE UPDATE ON skills
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_volunteer_skills_updated_at ON volunteer_skills;
+CREATE TRIGGER update_volunteer_skills_updated_at BEFORE UPDATE ON volunteer_skills
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_user_certificates_updated_at ON user_certificates;
+CREATE TRIGGER update_user_certificates_updated_at BEFORE UPDATE ON user_certificates
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_project_skill_requirements_updated_at ON project_skill_requirements;
+CREATE TRIGGER update_project_skill_requirements_updated_at BEFORE UPDATE ON project_skill_requirements
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_registrations_updated_at ON registrations;
+CREATE TRIGGER update_registrations_updated_at BEFORE UPDATE ON registrations
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_service_certificates_updated_at ON service_certificates;
+CREATE TRIGGER update_service_certificates_updated_at BEFORE UPDATE ON service_certificates
+    FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_notifications_updated_at ON notifications;
+CREATE TRIGGER update_notifications_updated_at BEFORE UPDATE ON notifications
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();

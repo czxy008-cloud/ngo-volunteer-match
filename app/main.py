@@ -1,7 +1,10 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.encoders import jsonable_encoder
 
 from app.core.config import settings
 from app.api.auth import router as auth_router
@@ -17,6 +20,22 @@ app = FastAPI(
     version="1.0.0",
     debug=settings.DEBUG,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    errors = []
+    for err in exc.errors():
+        loc = " -> ".join(str(x) for x in err["loc"])
+        errors.append(f"[{loc}] {err['msg']}")
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content=jsonable_encoder({
+            "detail": "请求参数验证失败",
+            "errors": errors,
+            "raw": exc.errors(),
+        }),
+    )
 
 app.add_middleware(
     CORSMiddleware,
