@@ -27,6 +27,7 @@ from app.utils.certificate_generator import (
     generate_qr_code,
     generate_certificate_pdf,
 )
+from app.services.certificate_service import auto_finish_expired_projects
 
 router = APIRouter(prefix="/api/certificates", tags=["证书管理"])
 
@@ -309,3 +310,14 @@ async def verify_certificate_public(
         issued_date=cert.issued_date,
         message="证书验证通过，信息真实有效",
     )
+
+
+@router.post("/auto-scan", tags=["系统管理"])
+async def trigger_auto_certificate_scan(
+    current_user: User = Depends(require_roles("admin")),
+):
+    cert_count = await auto_finish_expired_projects()
+    return {
+        "message": f"自动颁证扫描完成，生成 {cert_count} 份证书",
+        "certificates_generated": cert_count,
+    }

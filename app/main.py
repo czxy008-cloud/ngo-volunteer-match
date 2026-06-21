@@ -1,4 +1,5 @@
 import os
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -7,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 
 from app.core.config import settings
+from app.core.scheduler import start_scheduler, stop_scheduler
 from app.api.auth import router as auth_router
 from app.api.volunteers import router as volunteers_router
 from app.api.skills import router as skills_router
@@ -14,11 +16,20 @@ from app.api.projects import router as projects_router
 from app.api.work_hours import router as work_hours_router
 from app.api.certificates import router as certificates_router
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    start_scheduler()
+    yield
+    stop_scheduler()
+
+
 app = FastAPI(
     title=settings.APP_NAME,
     description="非营利组织志愿者工时认证与技能匹配平台 API",
     version="1.0.0",
     debug=settings.DEBUG,
+    lifespan=lifespan,
 )
 
 
