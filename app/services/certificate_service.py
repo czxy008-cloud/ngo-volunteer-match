@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
-from typing import List, Optional
+from typing import List, Dict, Optional
 from uuid import UUID
 from datetime import date, datetime
 
@@ -18,6 +18,8 @@ from app.utils.certificate_generator import (
     generate_qr_code,
     generate_certificate_pdf,
 )
+
+ACTIVE_PROJECT_STATUSES = ["draft", "recruiting", "ongoing"]
 
 
 async def issue_certificates_for_project(
@@ -115,33 +117,58 @@ async def issue_certificates_for_project(
     return generated_certificates
 
 
-async def auto_finish_expired_projects() -> int:
-    async with AsyncSessionLocal() as db:
-        try:
+async def auto_finish_expired_projects() -> Dict:
+    result_info = {
+        "scanned": 0,
+        "completed": 0,
+        "certificates_issued": 0,
+        "errors": [],
+    }
+
+    try:
+        async with AsyncSessionLocal() as scan_db:
             today = date.today()
-            result = await db.execute(
-                select(Project.id).where(
+            scan_result = await scan_db.execute(
+                select(Project).where(
                     Project.end_date < today,
-                    Project.status.in_(["draft", "published", "ongoing"]),
+                    Project.status.in_(ACTIVE_PROJECT_STATUSES),
                 )
             )
-            expired_project_ids = [row[0] for row in result.all()]
+            expired_projects = scan_result.scalars().all()
+            expired_project_ids = [p.id for p in expired_projects]
+            expired_project_info = [
+                {"id": str(p.id), "title": p.title, "status": p.status}
+                for p in expired_projects
+            ]
 
-            total_certs = 0
-            for project_id in expired_project_ids:
-                try:
-                    certs = await issue_certificates_for_project(db, project_id)
-                    total_certs += len(certs)
+        result_info["scanned"] = len(expired_project_ids)
+
+        if not expired_project_ids:
+            print(f"[自动颁证] 无需处理，当前无过期项目")
+            return result_info
+
+        print(
+            f"[自动颁证] 发现 {len(expired_project_ids)} 个过期项目: {expired_project_info}"
+        )
+
+        for project_id in expired_project_ids:
+            try:
+                async with AsyncSessionLocal() as project_db:
+                    certs = await issue_certificates_for_project(project_db, project_id)
+                    result_info["completed"] += 1
+                    result_info["certificates_issued"] += len(certs)
                     print(
                         f"[自动颁证] 项目 {project_id} 已完结，生成 {len(certs)} 份证书"
                     )
-                except Exception as e:
-                    print(f"[自动颁证] 项目 {project_id} 处理失败: {e}")
-                    await db.rollback()
-                    continue
+            except Exception as e:
+                error_msg = f"项目 {project_id} 处理失败: {e}"
+                result_info["errors"].append(error_msg)
+                print(f"[自动颁证] {error_msg}")
+                continue
 
-            return total_certs
-        except Exception as e:
-            print(f"[自动颁证] 扫描任务执行失败: {e}")
-            await db.rollback()
-            return 0
+    except Exception as e:
+        error_msg = f"扫描任务执行失败: {e}"
+        result_info["errors"].append(error_msg)
+        print(f"[自动颁证] {error_msg}")
+
+    return result_info

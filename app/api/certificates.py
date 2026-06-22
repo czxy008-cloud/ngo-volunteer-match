@@ -316,8 +316,11 @@ async def verify_certificate_public(
 async def trigger_auto_certificate_scan(
     current_user: User = Depends(require_roles("admin")),
 ):
-    cert_count = await auto_finish_expired_projects()
+    result = await auto_finish_expired_projects()
     return {
-        "message": f"自动颁证扫描完成，生成 {cert_count} 份证书",
-        "certificates_generated": cert_count,
+        "message": f"自动颁证扫描完成：扫描 {result['scanned']} 个过期项目，完结 {result['completed']} 个，生成 {result['certificates_issued']} 份证书",
+        "scanned": result["scanned"],
+        "completed": result["completed"],
+        "certificates_issued": result["certificates_issued"],
+        "errors": result["errors"],
     }

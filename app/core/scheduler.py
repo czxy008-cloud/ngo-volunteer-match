@@ -1,4 +1,3 @@
-import asyncio
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.interval import IntervalTrigger
 from datetime import datetime, timedelta
@@ -10,8 +9,16 @@ scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
 
 async def run_auto_certificate_task():
     print(f"[{datetime.now()}] 开始执行自动颁证扫描任务...")
-    cert_count = await auto_finish_expired_projects()
-    print(f"[{datetime.now()}] 自动颁证扫描任务完成，生成 {cert_count} 份证书")
+    result = await auto_finish_expired_projects()
+    print(
+        f"[{datetime.now()}] 自动颁证扫描任务完成: "
+        f"扫描 {result['scanned']} 个过期项目, "
+        f"完结 {result['completed']} 个, "
+        f"生成 {result['certificates_issued']} 份证书"
+    )
+    if result["errors"]:
+        for err in result["errors"]:
+            print(f"  [错误] {err}")
 
 
 def start_scheduler():
